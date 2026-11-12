@@ -5,6 +5,7 @@ import AdSense from '../components/AdSense.astro';
 import ThemeScript from '../components/ThemeScript.astro';
 import Analytics from '../components/Analytics.astro';
 import InstallPrompt from '../components/InstallPrompt.astro';
+import AdBlockWall from '../components/AdBlockWall.astro';
 import { localeInfo, defaultLocale, type Locale } from '../i18n/locales';
 
 export interface Props {
@@ -130,6 +131,7 @@ const { title, description, canonicalUrl, keywords, noAds = false, noindex = fal
   <body class="min-h-screen">
     <slot />
     <InstallPrompt />
+    {!noAds && <AdBlockWall />}
 
     {/*
     <script is:inline>

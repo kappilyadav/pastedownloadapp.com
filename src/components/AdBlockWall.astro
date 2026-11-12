@@ -1,0 +1,124 @@
+<div
+  id="adBlockWall"
+  class="fixed inset-0 z-[100] hidden items-start justify-center overflow-y-auto bg-black/60 p-3 backdrop-blur-sm sm:p-4"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="adBlockTitle"
+>
+  <div class="my-auto w-full max-w-sm overflow-hidden rounded-xl border border-hairline bg-canvas p-4 text-center shadow-xl sm:p-6">
+    <img
+      src="/please-cat.gif"
+      alt="A cat asking nicely"
+      width="220"
+      height="176"
+      class="mx-auto mb-3 h-auto w-32 rounded-lg sm:mb-4 sm:w-44"
+      decoding="async"
+    />
+    <h2 id="adBlockTitle" class="mb-2 text-lg font-semibold sm:text-xl tracking-tight text-ink">Please turn off your ad blocker.</h2>
+    <p class="mb-4 text-sm text-body">
+      PasteDownloadApp is free and nothing is uploaded. Ads are the only thing that pays for it.
+    </p>
+    <ol class="mb-4 rounded-lg bg-canvas-soft p-3 text-left text-sm text-body">
+      <li>1. Click your ad blocker icon in the toolbar.</li>
+      <li>2. Choose Pause, or Don't run on this site.</li>
+      <li>3. Come back and press the button below.</li>
+    </ol>
+    <p id="adBlockStatus" role="status" aria-live="polite" class="mb-3 hidden text-sm text-error"></p>
+    <button
+      id="adBlockRetry"
+      type="button"
+      aria-label="Check again after turning off the ad blocker"
+      class="min-h-11 w-full cursor-pointer rounded-full bg-ink px-5 py-2.5 text-sm font-medium text-canvas transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-link focus-visible:outline-none"
+    >
+      I turned it off, continue
+    </button>
+  </div>
+</div>
+
+<script>
+  const wall = document.getElementById('adBlockWall');
+  const retry = document.getElementById('adBlockRetry');
+  const status = document.getElementById('adBlockStatus');
+  const botPattern = /bot|crawl|spider|slurp|lighthouse|pagespeed|headless|facebookexternalhit|mediapartners|adsbot/i;
+
+  if (wall && retry && status && !botPattern.test(navigator.userAgent)) {
+    const adUrl = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5091913868096252';
+    let failedTries = 0;
+    let pollTimer = 0;
+
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    async function baitBlocked() {
+      const bait = document.createElement('div');
+      bait.className = 'adsbox ad-banner ad-placement pub_300x250 pub_728x90 text-ad textAd text_ad text_ads text-ads text-ad-links';
+      bait.style.cssText = 'position:absolute;left:-9999px;top:-9999px;width:10px;height:10px;';
+      bait.innerHTML = '&nbsp;';
+      document.body.appendChild(bait);
+      await wait(150);
+      const style = window.getComputedStyle(bait);
+      const hidden = bait.offsetHeight === 0 || style.display === 'none' || style.visibility === 'hidden';
+      bait.remove();
+      return hidden;
+    }
+
+    async function requestBlocked() {
+      try {
+        await fetch(adUrl, { method: 'HEAD', mode: 'no-cors', cache: 'no-store' });
+        return false;
+      } catch (e) {
+        return true;
+      }
+    }
+
+    async function isBlocked() {
+      const results = await Promise.all([baitBlocked(), requestBlocked()]);
+      return results[0] || results[1];
+    }
+
+    function showWall() {
+      wall.classList.remove('hidden');
+      wall.classList.add('flex');
+      document.documentElement.style.overflow = 'hidden';
+      if (!pollTimer) {
+        pollTimer = window.setInterval(async () => {
+          if (!(await isBlocked())) hideWall();
+        }, 3000);
+      }
+    }
+
+    function hideWall() {
+      wall.classList.add('hidden');
+      wall.classList.remove('flex');
+      document.documentElement.style.overflow = '';
+      status.classList.add('hidden');
+      failedTries = 0;
+      window.clearInterval(pollTimer);
+      pollTimer = 0;
+    }
+
+    retry.addEventListener('click', async () => {
+      if (failedTries >= 2) {
+        window.location.reload();
+        return;
+      }
+      retry.textContent = 'Checking...';
+      await wait(500);
+      if (await isBlocked()) {
+        failedTries += 1;
+        status.textContent = failedTries >= 2
+          ? 'Still detected. Some blockers need a page reload after you pause them.'
+          : 'Still detected. Make sure the blocker is paused for this site, then try again.';
+        status.classList.remove('hidden');
+        retry.textContent = failedTries >= 2 ? 'Reload the page' : 'Try again';
+      } else {
+        hideWall();
+        retry.textContent = 'I turned it off, continue';
+      }
+    });
+
+    window.addEventListener('load', async () => {
+      await wait(400);
+      if (await isBlocked()) showWall();
+    });
+  }
+</script>
